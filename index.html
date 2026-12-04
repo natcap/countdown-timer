@@ -466,6 +466,25 @@
   // keep display correct if tab was backgrounded (rAF pauses)
   document.addEventListener('visibilitychange', draw);
 
+  // ---------- keep screen awake ----------
+  // Screen Wake Lock is released automatically when the tab is hidden,
+  // so re-request it whenever the page becomes visible again. Some
+  // browsers require a user gesture, so also retry on first interaction.
+  let wakeLock = null;
+  async function requestWakeLock() {
+    if (!('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible') return;
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } catch (err) {
+      wakeLock = null;
+    }
+  }
+  document.addEventListener('visibilitychange', requestWakeLock);
+  ['click', 'keydown', 'touchstart'].forEach(ev =>
+    document.addEventListener(ev, requestWakeLock, { passive: true }));
+  requestWakeLock();
+
   // ---------- init ----------
   applyTheme();
   showDuration();
